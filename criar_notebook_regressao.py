@@ -35,7 +35,7 @@ import statsmodels.api as sm
 from sklearn.compose import TransformedTargetRegressor
 from sklearn.dummy import DummyRegressor
 from sklearn.linear_model import ElasticNet, HuberRegressor, Lasso, LinearRegression, Ridge
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from sklearn.model_selection import GridSearchCV, RepeatedStratifiedKFold, cross_validate, train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import PolynomialFeatures, StandardScaler
@@ -256,7 +256,7 @@ for name in reference_names:
     model.fit(X_dev, y_dev)
     pred = model.predict(X_res)
     predictions[name] = pred
-    validation_rows.append({"modelo": name, "rmse": mean_squared_error(y_res, pred, squared=False), "mae": mean_absolute_error(y_res, pred), "r2": r2_score(y_res, pred)})
+    validation_rows.append({"modelo": name, "rmse": root_mean_squared_error(y_res, pred), "mae": mean_absolute_error(y_res, pred), "r2": r2_score(y_res, pred)})
 
 validation = pd.DataFrame(validation_rows).sort_values("rmse")
 validation.to_csv(RESULTS / "02_validacao_reservada.csv", index=False)
@@ -277,7 +277,7 @@ plt.show()
 
 ceiling_mask = y_res.ne(5.0)
 if ceiling_mask.any():
-    print("RMSE sem teto 5.0:", mean_squared_error(y_res[ceiling_mask], best_pred[ceiling_mask], squared=False))'''))
+    print("RMSE sem teto 5.0:", root_mean_squared_error(y_res[ceiling_mask], best_pred[ceiling_mask]))'''))
 
 cells.append(markdown("## 8. Conclusões\n\nAs conclusões abaixo são geradas apenas a partir dos resultados salvos."))
 cells.append(code(r'''significant = inference.drop(index="const").query("p_valor < 0.05").sort_values("p_valor")
