@@ -1,0 +1,5 @@
+teste,h0,estatistica,p_valor,decisao_5pct
+Ramsey RESET,forma linear adequada,28.82462138948281,8.030898950697923e-08,rejeitar H0
+Breusch-Pagan,homocedasticidade,1101.9641431047087,1.442628953396515e-232,rejeitar H0
+White,homocedasticidade,2142.8119722604547,0.0,rejeitar H0
+Jarque-Bera,resíduos normais,9914.16580980913,0.0,rejeitar H0

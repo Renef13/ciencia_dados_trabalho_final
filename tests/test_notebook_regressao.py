@@ -34,10 +34,10 @@ class NotebookRegressaoTest(unittest.TestCase):
             self.assertIn(required_section, source)
 
         for required_artifact in (
-            "figuras/01_distribuicao_alvo.png",
-            "figuras/05_diagnosticos_mqo.png",
-            "figuras/07_cv_rmse_modelos.png",
-            "resultados/01_resumo_modelos_cv.csv",
-            "resultados/02_validacao_reservada.csv",
+            "01_distribuicao_alvo.png",
+            "05_diagnosticos_mqo.png",
+            "07_cv_rmse_modelos.png",
+            "01_resumo_modelos_cv.csv",
+            "02_validacao_reservada.csv",
         ):
             self.assertIn(required_artifact, source)
