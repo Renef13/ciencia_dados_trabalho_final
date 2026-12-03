@@ -27,17 +27,22 @@ class NotebookRegressaoTest(unittest.TestCase):
             "## 3. Separação estratificada",
             "## 4. MQO com inferência estatística",
             "## 5. Diagnóstico",
-            "## 6. Validação cruzada",
-            "## 7. Validação final",
-            "## 8. Conclusões",
+            "## 6. Teste final do MQO",
+            "## 7. Conclusões",
         ):
             self.assertIn(required_section, source)
 
         for required_artifact in (
             "01_distribuicao_alvo.png",
             "05_diagnosticos_mqo.png",
-            "07_cv_rmse_modelos.png",
-            "01_resumo_modelos_cv.csv",
+            "03_inferencia_mqo.csv",
+            "04_resumo_mqo.csv",
+            "06_diagnosticos_mqo.csv",
+            "07_vif.csv",
             "02_validacao_reservada.csv",
         ):
             self.assertIn(required_artifact, source)
+
+        self.assertEqual(source.count("sm.OLS("), 1)
+        for removed in ("GridSearchCV", "RepeatedStratifiedKFold", "DummyRegressor", "anova_lm"):
+            self.assertNotIn(removed, source)
