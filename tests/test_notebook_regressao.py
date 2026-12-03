@@ -45,7 +45,8 @@ class NotebookRegressaoTest(unittest.TestCase):
             self.assertIn(required_artifact, source)
 
         self.assertEqual(source.count("sm.OLS("), 1)
-        self.assertIn("X_res_sm = design_matrix(X_res, spec, centers)", source)
+        self.assertIn("make_designs(X_dev, y_dev, X_res, spec, selection)", source)
+        self.assertIn("p90_erro_relativo_pct", source)
         self.assertIn("pct_erro_ate_50_mil_usd", source)
         self.assertIn("relative_error = absolute_error / y_res", source)
         self.assertIn("within_five_percent = relative_error.le(.05)", source)

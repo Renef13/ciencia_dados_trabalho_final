@@ -16,6 +16,14 @@ Ajustar uma única regressão no conjunto de treino, com intercepto e termos der
 
 A revisão da equação foi motivada pelo diagnóstico RESET. Selecionar os termos por validação cruzada com 10 folds estratificados e três repetições nos 80% de treino. Avaliar diferentes resoluções geográficas e a contribuição de termos quadráticos e interações das características das moradias. Os centros geográficos são estimados pelas coordenadas de cada fold de treino. Escolher pela maior taxa de previsões com erro de até 10%, com menor MAE como desempate, e reajustar a especificação escolhida em todo o treino. O teste 80/20 já havia sido usado para avaliar a versão inicial. A reavaliação no mesmo teste permite comparar o erro com a versão anterior.
 
+Na ablação espacial, usar os mesmos 30 folds e a especificação anterior como linha de base. Testar a média do log do preço dos vizinhos para k = 5, 10 e 20, o alvo log com retransformação de Duan e as distâncias aos centros urbanos e ao litoral. Para uma linha de treino, excluir seu próprio índice e usar apenas os outros preços do fold de treino. Para validação e teste, usar os preços do treino correspondente. O uso preditivo depende da disponibilidade desses preços para outras regiões.
+
+Na rodada de refinamento, comparar um bloco por vez: médias em k = 3/10/30, média ponderada pela distância, dispersão, renda dos vizinhos, fração no teto, média sem preços no teto, interações com renda e litoral, curvatura por segmentos e remoção de 0,5% por distância de Cook apenas do ajuste no treino. Usar a diferença pareada na taxa de acerto a ±10% e exigir ganho superior a um erro-padrão corrigido pela sobreposição dos folds. Para uma combinação, repetir o critério a cada adição. A correção é um filtro exploratório de estabilidade. Manter preços de referência já conhecidos durante o teste de Cook e avaliar todas as linhas de validação e teste.
+
+Recuperar a contagem de domicílios como `Population / AveOccup` conforme a [definição do scikit-learn](https://github.com/scikit-learn/scikit-learn/blob/main/sklearn/datasets/_california_housing.py), conferindo que o resultado é inteiro e positivo. Testar WLS com essa contagem na ablação. O modelo final deve ser MQO. A unidade observada é um grupo de blocos censitários e o alvo é a mediana do valor dos imóveis. A contagem de domicílios como peso é uma hipótese sobre precisão, avaliada empiricamente.
+
+Calcular distâncias aproximadas em quilômetros por Haversine. A distância ao litoral usa a linha de costa de [Natural Earth 1:50m](https://www.naturalearthdata.com/downloads/50m-physical-vectors/), amostrada em pontos próximos. Guardar a fonte em `data/ne_50m_coastline.geojson`.
+
 ## 3. Diagnóstico e validação
 
 | Aspecto | Evidência |
@@ -25,7 +33,7 @@ A revisão da equação foi motivada pelo diagnóstico RESET. Selecionar os term
 | Normalidade | QQ-plot, histograma dos resíduos e Jarque–Bera |
 | Multicolinearidade | VIF e matriz de correlação |
 
-Calcular RMSE, MAE e R² do MQO nas observações de teste, depois de concluir o ajuste. A meta preditiva é ter pelo menos 95% das previsões com erro absoluto de até 10% do valor observado. Reportar as taxas com margens de 10% e 5%. Relatar também a fração de previsões com erro absoluto de até US$ 25 mil e US$ 50 mil e os percentis 95 do erro absoluto e do erro relativo. Mostrar valores previstos versus observados, a faixa de ±10% e os resíduos no teste.
+Na ablação, apresentar taxa a ±10%, MAE em dólares e a margem relativa que abrange 90% dos erros, calculada por fold e resumida pela média. Calcular RMSE, MAE e R² nas observações de teste apenas para a especificação escolhida. A meta preditiva é de 95% das previsões na margem de ±10%. Reportar também a taxa a ±5% e separar os resultados de regiões no teto das demais, mantendo todas no teste. A inferência clássica e HC3 é condicional ao ajuste e não elimina possível dependência espacial.
 
 ## 4. Conclusões
 
@@ -33,6 +41,6 @@ Interpretar os coeficientes como associações condicionais. Ler os termos de re
 
 ## Entrega e apresentação
 
-- Código reproduzível no Python 3.12. Rodar `python selecionar_especificacao_mqo.py` para refazer a seleção e executar as células de `projeto_regressao.ipynb` para ajustar a especificação escolhida e gerar as figuras e tabelas.
+- Código reproduzível no Python 3.12. Rodar `python selecionar_especificacao_mqo.py`, `python validar_mqo_espacial.py` e `python refinar_vizinhanca_mqo.py` nessa ordem. Executar as células de `projeto_regressao.ipynb` para ajustar o MQO final.
 - Capa e problema (2 min), dados e método (3 min), estimação do MQO (4 min), diagnósticos (4 min) e teste e conclusões (2 min).
 - Escopo: um ajuste por MQO, com inferência clássica e robusta sobre os mesmos coeficientes.

@@ -36,7 +36,9 @@ from sklearn.model_selection import train_test_split
 
 from statsmodels.stats.diagnostic import het_breuschpagan, het_white, linear_reset
 from statsmodels.stats.stattools import jarque_bera
-from modelo_mqo import SPECS, design_matrix, fit_centers
+from modelo_mqo import SPECS
+from mqo_espacial import make_designs
+from vizinhanca_mqo import fit_log_ols
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 RANDOM_STATE = 42
@@ -117,14 +119,26 @@ fig.savefig(FIGURES / "04_separacao_estratificada.png", dpi=180)
 plt.show()
 display(pd.DataFrame({"desenvolvimento": y_dev.describe(), "reservada": y_res.describe()}))'''))
 
-cells.append(markdown("## 4. MQO com inferência estatística\n\nSelecionamos os termos por validação cruzada estratificada de 10 folds, repetida três vezes apenas no treino. Os pontos de referência geográficos também são aprendidos somente no treino de cada fold. A especificação com maior taxa de acertos a 10% é ajustada por MQO na escala original do alvo, usando os 80% de treino completos."))
-cells.append(code(r'''selection = json.loads((RESULTS / "11_especificacao_mqo.json").read_text(encoding="utf-8"))
-spec = SPECS[selection["especificacao"]]
-display(pd.read_csv(RESULTS / "10_selecao_mqo_resumo.csv"))
-print(f"Especificação escolhida: {selection['especificacao']}")
-centers = fit_centers(X_dev, spec, RANDOM_STATE)
-X_dev_sm = design_matrix(X_dev, spec, centers)
-ols_model = sm.OLS(y_dev, X_dev_sm).fit()
+cells.append(markdown("## 4. MQO com inferência estatística\n\nA tabela de ablação usa os mesmos 10 folds estratificados e três repetições, apenas no treino. Ao calcular a média do log dos preços dos vizinhos, a linha de treino é excluída da própria vizinhança. Para prever uma região de validação ou teste, consultamos somente preços conhecidos do treino. A variável espacial pressupõe que preços de outras regiões estejam disponíveis no uso real. WLS participa da ablação, e o ajuste final é MQO."))
+cells.append(code(r'''selection = json.loads((RESULTS / "18_especificacao_mqo_refinada.json").read_text(encoding="utf-8"))
+spec = SPECS[selection["base"]]
+display(pd.read_csv(RESULTS / "13_ablacao_mqo_resumo.csv"))
+display(pd.read_csv(RESULTS / "17_refinamento_mqo_resumo.csv"))
+incremental = pd.read_csv(RESULTS / "16_refinamento_mqo_folds.csv")
+incremental = incremental.loc[incremental["etapa"] != "isolado"]
+if not incremental.empty:
+    display(incremental.groupby(["etapa", "variante"])[
+        ["acerto_10_pct", "mae_usd", "margem_90_pct"]
+    ].mean())
+print(f"Especificação escolhida: {selection['variante']}")
+print(f"Refinamentos: {selection['blocos']}; corte de Cook: {selection['cook']}")
+X_dev_sm, X_res_sm = make_designs(X_dev, y_dev, X_res, spec, selection)
+response = np.log(y_dev) if selection["log_alvo"] else y_dev
+response_scale = "log do valor mediano" if selection["log_alvo"] else "valor mediano original"
+if selection["cook"]:
+    _, keep = fit_log_ols(X_dev_sm.to_numpy(), response.to_numpy(), trim_cook=True)
+    X_dev_sm, response = X_dev_sm.iloc[keep], response.iloc[keep]
+ols_model = sm.OLS(response, X_dev_sm).fit()
 ols_hc3 = ols_model.get_robustcov_results(cov_type="HC3")
 
 ci = ols_model.conf_int()
@@ -139,6 +153,7 @@ inference = pd.DataFrame({
 })
 inference.to_csv(RESULTS / "03_inferencia_mqo.csv")
 summary_mqo = pd.DataFrame([{
+    "escala": response_scale,
     "r2": ols_model.rsquared,
     "r2_ajustado": ols_model.rsquared_adj,
     "sqr": ols_model.ssr,
@@ -151,13 +166,14 @@ display(summary_mqo)
 equation = f"{ols_model.params['const']:.5g}" + "".join(
     f" {coef:+.5g} × {name}" for name, coef in ols_model.params.drop("const").items()
 )
-print("Equação estimada:", equation)'''))
+print(f"Equação estimada na escala de {response_scale}:", equation)'''))
 
-cells.append(markdown("## 5. Diagnóstico e validação dos pressupostos\n\nRESET de Ramsey avalia a forma funcional. Breusch–Pagan e White avaliam a variância dos erros. Para White, a regressão auxiliar usa quadrados e interações dos oito preditores de origem. Jarque–Bera avalia normalidade e o VIF mede a dependência linear entre os termos."))
+cells.append(markdown("## 5. Diagnóstico e validação dos pressupostos\n\nRESET de Ramsey avalia a forma funcional. Breusch–Pagan e White avaliam a variância dos erros. Para White, a regressão auxiliar usa quadrados e interações dos oito preditores de origem. Jarque–Bera avalia normalidade e o VIF mede a dependência linear entre os termos. Quando o modelo inclui preços de vizinhos, os testes t e F e os erros-padrão HC3 devem ser lidos com cautela, pois o preditor usa outros alvos do treino e a dependência espacial pode persistir."))
 cells.append(code(r'''fitted = ols_model.fittedvalues
 residuals = ols_model.resid
 bp_lm, bp_pvalue, _, _ = het_breuschpagan(residuals, X_dev_sm)
-white_design = sm.add_constant((X_dev - X_dev.mean()) / X_dev.std(), has_constant="add")
+white_inputs = X_dev.loc[X_dev_sm.index]
+white_design = sm.add_constant((white_inputs - white_inputs.mean()) / white_inputs.std(), has_constant="add")
 white_lm, white_pvalue, _, _ = het_white(residuals, white_design)
 reset_result = linear_reset(ols_model, power=2, use_f=True, cov_type="HC3")
 jb_stat, jb_pvalue, skew, kurtosis = jarque_bera(residuals)
@@ -194,8 +210,10 @@ display(diagnostics)
 display(vif.sort_values("vif", ascending=False))'''))
 
 cells.append(markdown("## 6. Teste final do MQO\n\nAplicamos o ajuste já estimado aos dados de teste. Uma previsão conta como acerto quando o erro absoluto é de até 10% do valor mediano observado. A meta é atingir essa margem em pelo menos 95% das regiões. A taxa a 5% também é mostrada."))
-cells.append(code(r'''X_res_sm = design_matrix(X_res, spec, centers)
-pred = ols_model.predict(X_res_sm)
+cells.append(code(r'''pred = ols_model.predict(X_res_sm)
+if selection["log_alvo"]:
+    smearing = np.exp(ols_model.resid).mean()
+    pred = np.exp(pred) * smearing
 absolute_error = (y_res - pred).abs()
 assert y_res.gt(0).all(), "O erro relativo exige valores observados positivos."
 relative_error = absolute_error / y_res
@@ -214,10 +232,21 @@ validation = pd.DataFrame([{
     "pct_acerto_ate_5_pct": 100 * within_five_percent.mean(),
     "acertos_ate_10_pct": int(within_ten_percent.sum()),
     "pct_acerto_ate_10_pct": 100 * within_ten_percent.mean(),
+    "p90_erro_relativo_pct": 100 * relative_error.quantile(.90, interpolation="higher"),
     "p95_erro_relativo_pct": 100 * relative_error.quantile(.95, interpolation="higher"),
 }])
 validation.to_csv(RESULTS / "02_validacao_reservada.csv", index=False)
 display(validation)
+cap_results = pd.DataFrame({
+    "no_teto": y_res.eq(ceiling), "dentro_de_10_pct": within_ten_percent,
+    "erro_absoluto_usd": absolute_error * 100_000,
+}).groupby("no_teto").agg(
+    n=("dentro_de_10_pct", "size"), taxa_ate_10_pct=("dentro_de_10_pct", "mean"),
+    mae_usd=("erro_absoluto_usd", "mean"),
+)
+cap_results["taxa_ate_10_pct"] *= 100
+cap_results.to_csv(RESULTS / "15_desempenho_por_teto.csv")
+display(cap_results)
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 axes[0].scatter(y_res, pred, s=9, alpha=.35)
@@ -243,7 +272,7 @@ vif_high = int(vif["vif"].gt(5).sum())
 diagnosis = ", ".join(f"{r.teste}: {r.decisao_5pct}" for r in diagnostics.itertuples())
 conclusions = f"""# Resultados da regressão linear múltipla
 
-- Ajuste no treino: R² = {ols_model.rsquared:.4f}, R² ajustado = {ols_model.rsquared_adj:.4f}, SQR = {ols_model.ssr:.2f}, F clássico = {ols_model.fvalue:.2f} (p < 0,001).
+- Ajuste no treino na escala de {response_scale}: R² = {ols_model.rsquared:.4f}, R² ajustado = {ols_model.rsquared_adj:.4f}, SQR = {ols_model.ssr:.2f}, F clássico = {ols_model.fvalue:.2f} (p < 0,001).
 - Com HC3, {robust_count} de {len(predictors)} termos têm p < 0,05. As associações de renda e localização dependem da faixa e das interações na equação. Os p-valores são condicionais à especificação selecionada.
 - Decisões dos diagnósticos a 5%: {diagnosis}.
 - {vif_high} termos têm VIF acima de 5. Potências e interações da mesma coordenada podem ter alta colinearidade, o que limita a interpretação isolada dos coeficientes.
@@ -251,6 +280,7 @@ conclusions = f"""# Resultados da regressão linear múltipla
 - No teste, {test.pct_erro_ate_25_mil_usd:.1f}% das estimativas ficaram a até US$ 25 mil do valor observado e {test.pct_erro_ate_50_mil_usd:.1f}% ficaram a até US$ 50 mil.
 - O percentil 95 do erro absoluto observado no teste foi de US$ {test.p95_erro_absoluto_usd:,.0f}. Esse valor descreve os erros nesta amostra.
 - Com tolerância de 10%, o modelo acertou {int(test.acertos_ate_10_pct)} de {int(test.n_teste)} regiões ({test.pct_acerto_ate_10_pct:.1f}%), para uma meta de 95%. Com tolerância de 5%, foram {int(test.acertos_ate_5_pct)} acertos ({test.pct_acerto_ate_5_pct:.1f}%). O percentil 95 do erro relativo observado foi {test.p95_erro_relativo_pct:.1f}%.
+- A margem de erro relativo que incluiu 90% dos resultados observados no teste foi {test.p90_erro_relativo_pct:.1f}%. A partição de teste já foi usada em versões anteriores e não orientou a seleção desta revisão.
 - O teto do valor observado ({ceiling:g}) concentra {ceiling_pct:.2f}% da base. Os dados são de 1990 e a unidade é o grupo de blocos censitários.
 """
 (RESULTS / "08_conclusoes_para_apresentacao.md").write_text(conclusions, encoding="utf-8")

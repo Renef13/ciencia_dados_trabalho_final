@@ -1,2 +1,2 @@
-modelo,rmse,mae,r2,pct_erro_ate_25_mil_usd,pct_erro_ate_50_mil_usd,p95_erro_absoluto_usd,acertos_ate_5_pct,n_teste,pct_acerto_ate_5_pct,acertos_ate_10_pct,pct_acerto_ate_10_pct,p95_erro_relativo_pct
-MQO múltiplo,0.544576109514243,0.37545832152152697,0.7752763771724821,47.577519379844965,76.13856589147287,114562.21330772353,783,4128,18.968023255813954,1465,35.48934108527132,57.237752501399854
+modelo,rmse,mae,r2,pct_erro_ate_25_mil_usd,pct_erro_ate_50_mil_usd,p95_erro_absoluto_usd,acertos_ate_5_pct,n_teste,pct_acerto_ate_5_pct,acertos_ate_10_pct,pct_acerto_ate_10_pct,p90_erro_relativo_pct,p95_erro_relativo_pct
+MQO múltiplo,0.4364920095225838,0.2766980713342695,0.8556276075481104,64.17151162790698,84.90794573643412,89996.58304498532,1118,4128,27.083333333333332,2075,50.26647286821705,29.540809284333047,39.999877846774886

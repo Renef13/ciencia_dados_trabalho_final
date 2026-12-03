@@ -1,5 +1,5 @@
 teste,h0,estatistica,p_valor,decisao_5pct
-Ramsey RESET (HC3),forma funcional adequada,108.85869862864273,2.0943742823396427e-25,rejeitar H0
-Breusch-Pagan,homocedasticidade,2087.9379081775573,0.0,rejeitar H0
-White (preditores de origem),homocedasticidade,1338.6987487344827,8.901200254903933e-252,rejeitar H0
-Jarque-Bera,resíduos normais,23879.51854720755,0.0,rejeitar H0
+Ramsey RESET (HC3),forma funcional adequada,6.649020744590565,0.009929754078133882,rejeitar H0
+Breusch-Pagan,homocedasticidade,2085.2523317824966,0.0,rejeitar H0
+White (preditores de origem),homocedasticidade,1025.1331504330442,4.071056634227242e-186,rejeitar H0
+Jarque-Bera,resíduos normais,23784.469171929093,0.0,rejeitar H0
