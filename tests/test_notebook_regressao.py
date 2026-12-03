@@ -34,6 +34,7 @@ class NotebookRegressaoTest(unittest.TestCase):
 
         for required_artifact in (
             "01_distribuicao_alvo.png",
+            "02_preditores_vs_valor.png",
             "05_diagnosticos_mqo.png",
             "03_inferencia_mqo.csv",
             "04_resumo_mqo.csv",
@@ -44,5 +45,7 @@ class NotebookRegressaoTest(unittest.TestCase):
             self.assertIn(required_artifact, source)
 
         self.assertEqual(source.count("sm.OLS("), 1)
+        self.assertIn("X_res_sm = design_matrix(X_res)", source)
+        self.assertIn("pct_erro_ate_50_mil_usd", source)
         for removed in ("GridSearchCV", "RepeatedStratifiedKFold", "DummyRegressor", "anova_lm"):
             self.assertNotIn(removed, source)
