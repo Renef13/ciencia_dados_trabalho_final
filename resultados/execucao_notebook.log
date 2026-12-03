@@ -10,3 +10,12 @@ Equação estimada: (-37.0847)·const + (0.4396)·MedInc + (0.0097)·HouseAge + 
 Executando célula 11...
 Executando célula 13...
 Avaliando: Baseline
+Avaliando: OLS
+Avaliando: OLS log(Y)
+Avaliando: Ridge
+Avaliando: Lasso
+Avaliando: Elastic Net
+Avaliando: Polinomial 2 + Ridge
+Avaliando: Huber
+Executando célula 15...
+Melhor RMSE médio: Lasso. Modelos dentro de 1 DP: ['Lasso', 'Elastic Net', 'OLS', 'Ridge']

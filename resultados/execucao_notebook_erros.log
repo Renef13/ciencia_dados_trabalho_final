@@ -3,3 +3,17 @@ projeto_regressao.ipynb:célula-5:29: UserWarning: FigureCanvasAgg is non-intera
 projeto_regressao.ipynb:célula-5:36: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
 projeto_regressao.ipynb:célula-7:18: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
 projeto_regressao.ipynb:célula-11:33: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+projeto_regressao.ipynb:célula-13:54: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+Traceback (most recent call last):
+  File "/mnt/c/Users/Renef/Documents/ciencia_dados_trabalho_final/executar_notebook.py", line 14, in <module>
+    exec(compile(cell["source"], f"projeto_regressao.ipynb:célula-{number}", "exec"), scope)
+  File "projeto_regressao.ipynb:célula-15", line 13, in <module>
+  File "/home/renef/anaconda3/envs/ciencia-dados/lib/python3.12/site-packages/sklearn/utils/_param_validation.py", line 196, in wrapper
+    params = func_sig.bind(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/renef/anaconda3/envs/ciencia-dados/lib/python3.12/inspect.py", line 3280, in bind
+    return self._bind(args, kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/renef/anaconda3/envs/ciencia-dados/lib/python3.12/inspect.py", line 3269, in _bind
+    raise TypeError(
+TypeError: got an unexpected keyword argument 'squared'
