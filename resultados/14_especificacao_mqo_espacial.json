@@ -1,0 +1,9 @@
+{
+  "variante": "11_vizinhos_k5_log_litoral",
+  "k": 5,
+  "log_alvo": true,
+  "distancias": "litoral",
+  "folds": 10,
+  "repeticoes": 3,
+  "base": "geografia_144_moradia"
+}

@@ -1,0 +1,2 @@
+modelo,rmse,mae,r2,pct_erro_ate_25_mil_usd,pct_erro_ate_50_mil_usd,p95_erro_absoluto_usd,acertos_ate_5_pct,n_teste,pct_acerto_ate_5_pct,acertos_ate_10_pct,pct_acerto_ate_10_pct,p90_erro_relativo_pct,p95_erro_relativo_pct
+MQO múltiplo,0.45569125637189123,0.2948227357336056,0.8426477530734041,61.79748062015504,82.94573643410853,97113.66669029485,1029,4128,24.927325581395348,1907,46.19670542635659,31.038113944048938,41.56611347661674
