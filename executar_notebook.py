@@ -1,14 +1,22 @@
-"""Executor mínimo para o notebook no ambiente sem Jupyter/nbformat."""
+"""Executa o notebook pelo kernel Python e salva as saídas."""
 
-from __future__ import annotations
-
-import json
 from pathlib import Path
 
+import nbformat
+from nbclient import NotebookClient
 
-notebook = json.loads(Path("projeto_regressao.ipynb").read_text(encoding="utf-8"))
-scope = {"__name__": "__main__", "display": lambda value: None}
-for number, cell in enumerate(notebook["cells"], start=1):
-    if cell["cell_type"] == "code":
-        print(f"Executando célula {number}...")
-        exec(compile(cell["source"], f"projeto_regressao.ipynb:célula-{number}", "exec"), scope)
+
+def main():
+    path = Path(__file__).with_name("projeto_regressao.ipynb")
+    notebook = nbformat.read(path, as_version=4)
+    NotebookClient(notebook, timeout=300, kernel_name="python3").execute(cwd=str(path.parent))
+    nbformat.validate(notebook)
+    code = [cell for cell in notebook.cells if cell.cell_type == "code"]
+    assert all(cell.execution_count is not None for cell in code)
+    assert not any(output.output_type == "error" for cell in code for output in cell.outputs)
+    nbformat.write(notebook, path)
+    print(f"{len(code)} células executadas pelo kernel Python e salvas no notebook.")
+
+
+if __name__ == "__main__":
+    main()

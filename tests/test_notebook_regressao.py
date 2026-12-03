@@ -45,7 +45,11 @@ class NotebookRegressaoTest(unittest.TestCase):
             self.assertIn(required_artifact, source)
 
         self.assertEqual(source.count("sm.OLS("), 1)
-        self.assertIn("X_res_sm = design_matrix(X_res)", source)
+        self.assertIn("X_res_sm = design_matrix(X_res, spec, centers)", source)
         self.assertIn("pct_erro_ate_50_mil_usd", source)
+        self.assertIn("relative_error = absolute_error / y_res", source)
+        self.assertIn("within_five_percent = relative_error.le(.05)", source)
+        self.assertIn("within_ten_percent = relative_error.le(.10)", source)
+        self.assertIn("het_white(residuals, white_design)", source)
         for removed in ("GridSearchCV", "RepeatedStratifiedKFold", "DummyRegressor", "anova_lm"):
             self.assertNotIn(removed, source)

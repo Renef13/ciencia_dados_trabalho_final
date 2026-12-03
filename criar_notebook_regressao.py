@@ -21,7 +21,7 @@ metadata = {
 cells = []
 cells.append(markdown("# Regressão Linear Aplicada ao California Housing\n\nAnálise reproduzível de uma única regressão linear múltipla por MQO."))
 cells.append(markdown("## 1. Setup"))
-cells.append(code(r'''from itertools import product
+cells.append(code(r'''import json
 from pathlib import Path
 import warnings
 
@@ -34,9 +34,9 @@ import statsmodels.api as sm
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from sklearn.model_selection import train_test_split
 
-from statsmodels.stats.diagnostic import het_breuschpagan, linear_reset
-from statsmodels.stats.outliers_influence import variance_inflation_factor
+from statsmodels.stats.diagnostic import het_breuschpagan, het_white, linear_reset
 from statsmodels.stats.stattools import jarque_bera
+from modelo_mqo import SPECS, design_matrix, fit_centers
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 RANDOM_STATE = 42
@@ -117,29 +117,13 @@ fig.savefig(FIGURES / "04_separacao_estratificada.png", dpi=180)
 plt.show()
 display(pd.DataFrame({"desenvolvimento": y_dev.describe(), "reservada": y_res.describe()}))'''))
 
-cells.append(markdown("## 4. MQO com inferência estatística\n\nA equação usa os oito preditores de origem. Termos não lineares de renda e localização permitem curvaturas. A transformação log(1 + x) reduz a escala dos valores extremos em quatro preditores. Os coeficientes continuam sendo estimados por MQO, na escala original do alvo."))
-cells.append(code(r'''def design_matrix(frame):
-    transformed = frame.copy()
-    log_columns = ("AveRooms", "AveBedrms", "Population", "AveOccup")
-    for column in log_columns:
-        transformed[column] = np.log1p(frame[column])
-    transformed = transformed.rename(columns={column: f"log1p_{column}" for column in log_columns})
-
-    # Centrar em referências fixas mantém os termos interpretáveis e as potências menores.
-    income = frame["MedInc"] - 4
-    latitude = frame["Latitude"] - 36
-    longitude = frame["Longitude"] + 120
-    transformed["MedInc"] = income
-    transformed["MedInc_quadrado"] = income**2
-    transformed["Latitude"] = latitude
-    transformed["Longitude"] = longitude
-    for i, j in product(range(4), repeat=2):
-        if 2 <= i + j <= 3:
-            transformed[f"Lat_{i}_Lon_{j}"] = latitude**i * longitude**j
-    return sm.add_constant(transformed, has_constant="add")
-
-
-X_dev_sm = design_matrix(X_dev)
+cells.append(markdown("## 4. MQO com inferência estatística\n\nSelecionamos os termos por validação cruzada estratificada de 10 folds, repetida três vezes apenas no treino. Os pontos de referência geográficos também são aprendidos somente no treino de cada fold. A especificação com maior taxa de acertos a 10% é ajustada por MQO na escala original do alvo, usando os 80% de treino completos."))
+cells.append(code(r'''selection = json.loads((RESULTS / "11_especificacao_mqo.json").read_text(encoding="utf-8"))
+spec = SPECS[selection["especificacao"]]
+display(pd.read_csv(RESULTS / "10_selecao_mqo_resumo.csv"))
+print(f"Especificação escolhida: {selection['especificacao']}")
+centers = fit_centers(X_dev, spec, RANDOM_STATE)
+X_dev_sm = design_matrix(X_dev, spec, centers)
 ols_model = sm.OLS(y_dev, X_dev_sm).fit()
 ols_hc3 = ols_model.get_robustcov_results(cov_type="HC3")
 
@@ -169,20 +153,24 @@ equation = f"{ols_model.params['const']:.5g}" + "".join(
 )
 print("Equação estimada:", equation)'''))
 
-cells.append(markdown("## 5. Diagnóstico e validação dos pressupostos"))
+cells.append(markdown("## 5. Diagnóstico e validação dos pressupostos\n\nRESET de Ramsey avalia a forma funcional. Breusch–Pagan e White avaliam a variância dos erros. Para White, a regressão auxiliar usa quadrados e interações dos oito preditores de origem. Jarque–Bera avalia normalidade e o VIF mede a dependência linear entre os termos."))
 cells.append(code(r'''fitted = ols_model.fittedvalues
 residuals = ols_model.resid
 bp_lm, bp_pvalue, _, _ = het_breuschpagan(residuals, X_dev_sm)
-reset_result = linear_reset(ols_model, power=2, use_f=True)
+white_design = sm.add_constant((X_dev - X_dev.mean()) / X_dev.std(), has_constant="add")
+white_lm, white_pvalue, _, _ = het_white(residuals, white_design)
+reset_result = linear_reset(ols_model, power=2, use_f=True, cov_type="HC3")
 jb_stat, jb_pvalue, skew, kurtosis = jarque_bera(residuals)
-vif = pd.DataFrame([
-    {"termo": name, "vif": variance_inflation_factor(X_dev_sm.values, index)}
-    for index, name in enumerate(X_dev_sm.columns)
-    if name != "const"
-])
+predictor_correlation = X_dev_sm.drop(columns="const").corr()
+vif = pd.Series(
+    np.diag(np.linalg.inv(predictor_correlation.to_numpy())),
+    index=predictor_correlation.columns,
+    name="vif",
+).rename_axis("termo").reset_index()
 diagnostics = pd.DataFrame([
-    {"teste": "Ramsey RESET", "h0": "forma linear adequada", "estatistica": float(reset_result.fvalue), "p_valor": float(reset_result.pvalue)},
+    {"teste": "Ramsey RESET (HC3)", "h0": "forma funcional adequada", "estatistica": float(reset_result.fvalue), "p_valor": float(reset_result.pvalue)},
     {"teste": "Breusch-Pagan", "h0": "homocedasticidade", "estatistica": bp_lm, "p_valor": bp_pvalue},
+    {"teste": "White (preditores de origem)", "h0": "homocedasticidade", "estatistica": white_lm, "p_valor": white_pvalue},
     {"teste": "Jarque-Bera", "h0": "resíduos normais", "estatistica": jb_stat, "p_valor": jb_pvalue},
 ])
 diagnostics["decisao_5pct"] = np.where(diagnostics["p_valor"] < .05, "rejeitar H0", "não rejeitar H0")
@@ -205,10 +193,14 @@ plt.show()
 display(diagnostics)
 display(vif.sort_values("vif", ascending=False))'''))
 
-cells.append(markdown("## 6. Teste final do MQO\n\nAplicamos o ajuste já estimado aos dados de teste."))
-cells.append(code(r'''X_res_sm = design_matrix(X_res)
+cells.append(markdown("## 6. Teste final do MQO\n\nAplicamos o ajuste já estimado aos dados de teste. Uma previsão conta como acerto quando o erro absoluto é de até 10% do valor mediano observado. A meta é atingir essa margem em pelo menos 95% das regiões. A taxa a 5% também é mostrada."))
+cells.append(code(r'''X_res_sm = design_matrix(X_res, spec, centers)
 pred = ols_model.predict(X_res_sm)
 absolute_error = (y_res - pred).abs()
+assert y_res.gt(0).all(), "O erro relativo exige valores observados positivos."
+relative_error = absolute_error / y_res
+within_five_percent = relative_error.le(.05)
+within_ten_percent = relative_error.le(.10)
 validation = pd.DataFrame([{
     "modelo": "MQO múltiplo",
     "rmse": root_mean_squared_error(y_res, pred),
@@ -217,6 +209,12 @@ validation = pd.DataFrame([{
     "pct_erro_ate_25_mil_usd": 100 * absolute_error.le(.25).mean(),
     "pct_erro_ate_50_mil_usd": 100 * absolute_error.le(.50).mean(),
     "p95_erro_absoluto_usd": 100_000 * absolute_error.quantile(.95, interpolation="higher"),
+    "acertos_ate_5_pct": int(within_five_percent.sum()),
+    "n_teste": len(y_res),
+    "pct_acerto_ate_5_pct": 100 * within_five_percent.mean(),
+    "acertos_ate_10_pct": int(within_ten_percent.sum()),
+    "pct_acerto_ate_10_pct": 100 * within_ten_percent.mean(),
+    "p95_erro_relativo_pct": 100 * relative_error.quantile(.95, interpolation="higher"),
 }])
 validation.to_csv(RESULTS / "02_validacao_reservada.csv", index=False)
 display(validation)
@@ -225,6 +223,10 @@ fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 axes[0].scatter(y_res, pred, s=9, alpha=.35)
 lims = [min(y_res.min(), pred.min()), max(y_res.max(), pred.max())]
 axes[0].plot(lims, lims, "r--")
+price_line = np.array([y_res.min(), y_res.max()])
+axes[0].fill_between(price_line, .90 * price_line, 1.10 * price_line,
+                     color="#2563eb", alpha=.16, label="Margem de ±10%")
+axes[0].legend()
 axes[0].set(title="Previsto × observado no teste", xlabel="Observado", ylabel="Previsto")
 axes[1].scatter(pred, y_res - pred, s=9, alpha=.35)
 axes[1].axhline(0, color="red", linestyle="--")
@@ -235,21 +237,20 @@ plt.show()'''))
 
 cells.append(markdown("## 7. Conclusões"))
 cells.append(code(r'''predictors = inference.drop(index="const")
-robust = predictors.query("p_valor_hc3 < 0.05")["coeficiente"]
-pos = ", ".join(robust[robust > 0].index)
-neg = ", ".join(robust[robust < 0].index)
+robust_count = int(predictors["p_valor_hc3"].lt(.05).sum())
 test = validation.iloc[0]
 vif_high = int(vif["vif"].gt(5).sum())
 diagnosis = ", ".join(f"{r.teste}: {r.decisao_5pct}" for r in diagnostics.itertuples())
 conclusions = f"""# Resultados da regressão linear múltipla
 
 - Ajuste no treino: R² = {ols_model.rsquared:.4f}, R² ajustado = {ols_model.rsquared_adj:.4f}, SQR = {ols_model.ssr:.2f}, F clássico = {ols_model.fvalue:.2f} (p < 0,001).
-- Com HC3, termos com coeficiente positivo e p < 0,05: {pos}. Termos com coeficiente negativo e p < 0,05: {neg}. Os efeitos de renda e localização dependem dos valores e das interações na equação.
+- Com HC3, {robust_count} de {len(predictors)} termos têm p < 0,05. As associações de renda e localização dependem da faixa e das interações na equação. Os p-valores são condicionais à especificação selecionada.
 - Decisões dos diagnósticos a 5%: {diagnosis}.
 - {vif_high} termos têm VIF acima de 5. Potências e interações da mesma coordenada podem ter alta colinearidade, o que limita a interpretação isolada dos coeficientes.
 - No teste, RMSE = {test.rmse:.4f}, MAE = {test.mae:.4f} e R² = {test.r2:.4f}. Os erros estão em unidades de US$ 100 mil.
 - No teste, {test.pct_erro_ate_25_mil_usd:.1f}% das estimativas ficaram a até US$ 25 mil do valor observado e {test.pct_erro_ate_50_mil_usd:.1f}% ficaram a até US$ 50 mil.
 - O percentil 95 do erro absoluto observado no teste foi de US$ {test.p95_erro_absoluto_usd:,.0f}. Esse valor descreve os erros nesta amostra.
+- Com tolerância de 10%, o modelo acertou {int(test.acertos_ate_10_pct)} de {int(test.n_teste)} regiões ({test.pct_acerto_ate_10_pct:.1f}%), para uma meta de 95%. Com tolerância de 5%, foram {int(test.acertos_ate_5_pct)} acertos ({test.pct_acerto_ate_5_pct:.1f}%). O percentil 95 do erro relativo observado foi {test.p95_erro_relativo_pct:.1f}%.
 - O teto do valor observado ({ceiling:g}) concentra {ceiling_pct:.2f}% da base. Os dados são de 1990 e a unidade é o grupo de blocos censitários.
 """
 (RESULTS / "08_conclusoes_para_apresentacao.md").write_text(conclusions, encoding="utf-8")
