@@ -21,7 +21,17 @@ metadata = {
 cells = []
 cells.append(markdown("# Regressão Linear Aplicada ao California Housing\n\nAnálise reproduzível de uma única regressão linear múltipla por MQO."))
 cells.append(markdown("## 1. Setup"))
-cells.append(code(r'''import json
+cells.append(code(r'''import os
+import subprocess
+import sys
+
+# No Colab, baixa o repositório para ter os dados e os módulos do projeto.
+if "google.colab" in sys.modules and not os.path.exists("modelo_mqo.py"):
+    subprocess.run(["git", "clone", "-q", "https://github.com/Renef13/ciencia_dados_trabalho_final.git"], check=True)
+    os.chdir("ciencia_dados_trabalho_final")
+    sys.path.insert(0, os.getcwd())
+
+import json
 from pathlib import Path
 import warnings
 
